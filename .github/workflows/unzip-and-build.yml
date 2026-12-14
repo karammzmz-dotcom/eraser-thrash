@@ -61,7 +61,9 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US" \
             -keyalg RSA -keysize 2048 -validity 10000
           mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF2
+          # Godot 4.4 reads editor_settings-4.4.tres; write both names to be safe.
+          for SETTINGS in "$HOME/.config/godot/editor_settings-4.4.tres" "$HOME/.config/godot/editor_settings-4.tres"; do
+          cat > "$SETTINGS" <<EOF2
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -71,6 +73,7 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF2
+          done
 
       - name: Locate or extract Godot project
         id: project
@@ -108,7 +111,7 @@ jobs:
         shell: bash
         run: |
           echo "== Editor settings =="
-          cat "$HOME/.config/godot/editor_settings-4.tres" || echo "MISSING editor settings"
+          cat "$HOME/.config/godot/editor_settings-4.4.tres" || echo "MISSING editor settings"
           echo "== Keystore =="
           ls -l "$RUNNER_TEMP/debug.keystore" || echo "MISSING keystore"
           echo "== Export templates dir =="
