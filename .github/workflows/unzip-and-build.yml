@@ -104,13 +104,32 @@ jobs:
         shell: bash
         run: godot --headless --editor --path "${{ steps.project.outputs.project_dir }}" --quit
 
+      - name: Diagnose Android export setup
+        shell: bash
+        run: |
+          echo "== Editor settings =="
+          cat "$HOME/.config/godot/editor_settings-4.tres" || echo "MISSING editor settings"
+          echo "== Keystore =="
+          ls -l "$RUNNER_TEMP/debug.keystore" || echo "MISSING keystore"
+          echo "== Export templates dir =="
+          ls -la "$HOME/.local/share/godot/export_templates/" || echo "MISSING templates root"
+          ls -la "$HOME/.local/share/godot/export_templates/4.4.1.stable/" || echo "MISSING 4.4.1.stable templates"
+          echo "== Android template APKs =="
+          ls -l "$HOME/.local/share/godot/export_templates/4.4.1.stable/"android_*.apk || echo "MISSING android_debug.apk / android_release.apk"
+          echo "== Android SDK =="
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" || echo "MISSING build-tools or platforms"
+          echo "== Java =="
+          echo "JAVA_HOME=$JAVA_HOME"
+          "$JAVA_HOME/bin/keytool" -version || echo "MISSING keytool"
+
       - name: Export Android APK
         shell: bash
         run: |
           set -euo pipefail
           PROJECT_DIR="${{ steps.project.outputs.project_dir }}"
           test -f "$PROJECT_DIR/project.godot"
-          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/ThrashOfErasers.apk"
+          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/ThrashOfErasers.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
