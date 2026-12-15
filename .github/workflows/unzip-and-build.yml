@@ -132,11 +132,28 @@ jobs:
           PRESETS="$PROJECT_DIR/export_presets.cfg"
           sed -i \
             -e 's|^package/signed=.*|package/signed=false|' \
+            -e 's|^gradle_build/use_gradle_build=.*|gradle_build/use_gradle_build=false|' \
+            -e 's|^gradle_build/target_sdk=.*|gradle_build/target_sdk="35"|' \
+            -e 's|^architectures/arm64-v8a=.*|architectures/arm64-v8a=true|' \
+            -e 's|^architectures/armeabi-v7a=.*|architectures/armeabi-v7a=true|' \
             -e 's|^keystore/debug=.*|keystore/debug="'"$RUNNER_TEMP"'/debug.keystore"|' \
             -e 's|^keystore/debug_user=.*|keystore/debug_user="androiddebugkey"|' \
             -e 's|^keystore/debug_password=.*|keystore/debug_password="android"|' \
             "$PRESETS"
+          # Add settings that may be absent from presets exported by older
+          # Godot versions. Godot 4.4 does not infer these keys.
+          if ! grep -q '^gradle_build/use_gradle_build=' "$PRESETS"; then
+            sed -i '/^\[preset\.0\.options\]/a gradle_build/use_gradle_build=false\ngradle_build/target_sdk="35"' "$PRESETS"
+          fi
+          if ! grep -q '^architectures/arm64-v8a=' "$PRESETS"; then
+            sed -i '/^\[preset\.0\.options\]/a architectures/arm64-v8a=true\narchitectures/armeabi-v7a=true' "$PRESETS"
+          fi
           grep -E '^package/signed=' "$PRESETS"
+          grep -E '^(gradle_build|architectures|keystore)/' "$PRESETS"
+          test -f "$JAVA_HOME/bin/java"
+          test -f "$ANDROID_HOME/platform-tools/adb"
+          test -f "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -f "$RUNNER_TEMP/debug.keystore"
           APK="$GITHUB_WORKSPACE/ThrashOfErasers.apk"
           godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$APK"
           test -f "$APK"
