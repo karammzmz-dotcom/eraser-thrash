@@ -112,6 +112,11 @@ jobs:
           set -euo pipefail
           PROJECT_DIR="${{ steps.project.outputs.project_dir }}"
           test -f "$PROJECT_DIR/project.godot"
+          # Force an unsigned export and drop keystore settings from the preset;
+          # the APK is signed below with apksigner instead.
+          PRESETS="$PROJECT_DIR/export_presets.cfg"
+          sed -i -e 's|^package/signed=.*|package/signed=false|' -e '/^keystore\//d' "$PRESETS"
+          grep -E '^package/signed=' "$PRESETS"
           APK="$GITHUB_WORKSPACE/ThrashOfErasers.apk"
           godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$APK"
           test -f "$APK"
