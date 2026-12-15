@@ -105,7 +105,21 @@ jobs:
       - name: Import project
         shell: bash
         run: godot --headless --editor --path "${{ steps.project.outputs.project_dir }}" --quit
-
+        
+      - name: Check Android export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          TPL="$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          echo "== version.txt =="
+          cat "$TPL/version.txt" | od -c | head -3
+          echo "== android_debug.apk is a valid zip? =="
+          unzip -t "$TPL/android_debug.apk" | tail -1
+          echo "== zipalign / apksigner =="
+          ls "$ANDROID_HOME/build-tools/35.0.0/zipalign" "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo "== godot version =="
+          godot --version
+          
       - name: Export and sign Android APK
         shell: bash
         run: |
