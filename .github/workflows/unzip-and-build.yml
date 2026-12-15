@@ -48,32 +48,38 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Configure Godot Android SDK paths and debug keystore
+      - name: Create debug keystore
         shell: bash
         run: |
           set -euo pipefail
           KEYSTORE="$RUNNER_TEMP/debug.keystore"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE" \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
-          mkdir -p "$HOME/.config/godot"
-          # Godot 4.4 reads editor_settings-4.4.tres; write both names to be safe.
-          for SETTINGS in "$HOME/.config/godot/editor_settings-4.4.tres" "$HOME/.config/godot/editor_settings-4.tres"; do
-          cat > "$SETTINGS" <<EOF2
-          [gd_resource type="EditorSettings" format=3]
+          keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "DEBUG_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
 
-          [resource]
-          export/android/android_sdk_path = "$ANDROID_HOME"
-          export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/debug_keystore = "$KEYSTORE"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          EOF2
+      - name: Configure Godot Android SDK paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          # Godot 4.4 reads editor_settings-4.4.tres; write -4 too for safety.
+          for f in editor_settings-4.4.tres editor_settings-4.tres; do
+            cat > "$HOME/.config/godot/$f" <<EOF2
+[gd_resource type="EditorSettings" format=3]
+
+[resource]
+export/android/android_sdk_path = "$ANDROID_HOME"
+export/android/java_sdk_path = "$JAVA_HOME"
+export/android/debug_keystore = "$DEBUG_KEYSTORE"
+export/android/debug_keystore_user = "androiddebugkey"
+export/android/debug_keystore_pass = "android"
+EOF2
           done
+          echo "--- editor_settings-4.4.tres ---"
+          cat "$HOME/.config/godot/editor_settings-4.4.tres"
+          echo "--- keystore ---"
+          ls -l "$DEBUG_KEYSTORE"
 
       - name: Locate or extract Godot project
         id: project
@@ -107,32 +113,13 @@ jobs:
         shell: bash
         run: godot --headless --editor --path "${{ steps.project.outputs.project_dir }}" --quit
 
-      - name: Diagnose Android export setup
-        shell: bash
-        run: |
-          echo "== Editor settings =="
-          cat "$HOME/.config/godot/editor_settings-4.4.tres" || echo "MISSING editor settings"
-          echo "== Keystore =="
-          ls -l "$RUNNER_TEMP/debug.keystore" || echo "MISSING keystore"
-          echo "== Export templates dir =="
-          ls -la "$HOME/.local/share/godot/export_templates/" || echo "MISSING templates root"
-          ls -la "$HOME/.local/share/godot/export_templates/4.4.1.stable/" || echo "MISSING 4.4.1.stable templates"
-          echo "== Android template APKs =="
-          ls -l "$HOME/.local/share/godot/export_templates/4.4.1.stable/"android_*.apk || echo "MISSING android_debug.apk / android_release.apk"
-          echo "== Android SDK =="
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" || echo "MISSING build-tools or platforms"
-          echo "== Java =="
-          echo "JAVA_HOME=$JAVA_HOME"
-          "$JAVA_HOME/bin/keytool" -version || echo "MISSING keytool"
-
       - name: Export Android APK
         shell: bash
         run: |
           set -euo pipefail
           PROJECT_DIR="${{ steps.project.outputs.project_dir }}"
           test -f "$PROJECT_DIR/project.godot"
-          godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/ThrashOfErasers.apk"
+          godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/ThrashOfErasers.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
