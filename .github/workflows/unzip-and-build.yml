@@ -70,6 +70,7 @@ jobs:
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/debug_keystore = "$KEYSTORE"
+          export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF2
           done
@@ -126,10 +127,15 @@ jobs:
           set -euo pipefail
           PROJECT_DIR="${{ steps.project.outputs.project_dir }}"
           test -f "$PROJECT_DIR/project.godot"
-          # Force an unsigned export and drop keystore settings from the preset;
-          # the APK is signed below with apksigner instead.
+          # Keep all keystore fields internally consistent for Godot, then sign
+          # the final APK explicitly below with apksigner.
           PRESETS="$PROJECT_DIR/export_presets.cfg"
-          sed -i -e 's|^package/signed=.*|package/signed=false|' -e '/^keystore\//d' "$PRESETS"
+          sed -i \
+            -e 's|^package/signed=.*|package/signed=false|' \
+            -e 's|^keystore/debug=.*|keystore/debug="'"$RUNNER_TEMP"'/debug.keystore"|' \
+            -e 's|^keystore/debug_user=.*|keystore/debug_user="androiddebugkey"|' \
+            -e 's|^keystore/debug_password=.*|keystore/debug_password="android"|' \
+            "$PRESETS"
           grep -E '^package/signed=' "$PRESETS"
           APK="$GITHUB_WORKSPACE/ThrashOfErasers.apk"
           godot --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$APK"
